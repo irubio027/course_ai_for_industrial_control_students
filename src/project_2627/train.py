@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
-from .model import HieroglyphClassifier
+from .model import build_model
 
 
 def get_device(force: str = "auto") -> torch.device:
@@ -32,6 +32,8 @@ def train_model(
     min_images_per_class: int = 15,
     augment: bool=False,
     rotation_degrees: float= 10.0,
+    model_name:str="linear",
+    dropout: float=0.5,
 ):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -64,7 +66,7 @@ def train_model(
     )
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
-    model = HieroglyphClassifier(num_classes=len(train_dataset.class_names)).to(device)
+    model = build_model(name=model_name,num_classes=len(train_dataset.class_names),input_channels=1,dropout=dropout).to(device)
     counts = torch.bincount(
         torch.tensor([label for _, label in train_dataset.samples]),
         minlength=len(train_dataset.class_names),
@@ -113,6 +115,8 @@ def train_model(
                     "class_names": train_dataset.class_names,
                     "num_classes": len(train_dataset.class_names),
                     "input_channels": 1,
+                     "model_name": model_name,
+                     "dropout": dropout,
                 },
                 best_model_path,
             )
@@ -140,6 +144,8 @@ def main():
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--augment", action=("store_true"))
     parser.add_argument("--rotation-degrees", type=float, default=10.0)
+    parser.add_argument("--model", choices=("linear", "cnn"), default="linear")
+    parser.add_argument("--dropout", type=float, default=0.5)
     args = parser.parse_args()
 
     output_folder = Path(__file__).resolve().parents[2] / "outs" / "project_2627"
@@ -156,6 +162,8 @@ def main():
         args.min_images_per_class,
         augment= args.augment,
         rotation_degrees= args.rotation_degrees,
+        model_name=args.model,
+        dropout=args.dropout,
     )
 
 

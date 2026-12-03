@@ -41,9 +41,9 @@ class HieroglyphCNN(nn.Module):
     def forward(self, x):
         return self.head(self.features(x))
 
-    def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: float = 0.5):
-        if name == "linear":
-            return HieroglyphClassifier(num_classes, input_channels)
-        if name == "cnn":
-            return HieroglyphCNN(num_classes, input_channels, dropout)
-        raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")
+def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: float = 0.5):
+    if name == "linear":
+        return HieroglyphClassifier(num_classes, input_channels)
+    if name == "cnn":
+         return HieroglyphCNN(num_classes, input_channels, dropout)
+    raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")
