@@ -12,7 +12,6 @@ class HieroglyphClassifier(nn.Module):
         flattened_images = images.flatten(start_dim=1)
         return self.classifier(flattened_images)
 
-import torch.nn as nn
 
 def conv_block(c_in, c_out):
     return nn.Sequential(
@@ -41,3 +40,10 @@ class HieroglyphCNN(nn.Module):
 
     def forward(self, x):
         return self.head(self.features(x))
+
+    def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: float = 0.5):
+        if name == "linear":
+            return HieroglyphClassifier(num_classes, input_channels)
+        if name == "cnn":
+            return HieroglyphCNN(num_classes, input_channels, dropout)
+        raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")

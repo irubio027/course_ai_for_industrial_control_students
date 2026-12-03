@@ -46,7 +46,7 @@ def train_model(
         rotation_degrees= rotation_degrees,
     )
 
-    
+   
     val_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="val",
@@ -60,7 +60,7 @@ def train_model(
         batch_size=batch_size,
         shuffle=True,
         generator=generator,
-        
+       
     )
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
@@ -72,7 +72,7 @@ def train_model(
     weights = (counts.sum() / (len(counts) * counts)).to(device)
     criterion = nn.CrossEntropyLoss(weight=weights)
 
-    
+   
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_folder.mkdir(parents=True, exist_ok=True)
     best_model_path = output_folder / "best_model.pth"
