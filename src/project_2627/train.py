@@ -30,6 +30,8 @@ def train_model(
     learning_rate: float = 0.001,
     seed: int = 42,
     min_images_per_class: int = 15,
+    augment: bool=False,
+    rotation_degrees: float= 10.0,
 ):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -40,6 +42,8 @@ def train_model(
         split="train",
         seed=seed,
         min_images_per_class=min_images_per_class,
+        augment=augment,
+        rotation_degrees= rotation_degrees,
     )
     val_dataset = HieroglyphsDataset(
         root_dir=root_dir,
@@ -125,6 +129,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-images-per-class", type=int, default=15)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--augment", action=("store_true"))
+    parser.add_argument("--rotation-degrees", type=float, default=10.0)
     args = parser.parse_args()
 
     output_folder = Path(__file__).resolve().parents[2] / "outs" / "project_2627"
@@ -139,6 +145,8 @@ def main():
         args.learning_rate,
         args.seed,
         args.min_images_per_class,
+        augment= args.augment,
+        rotation_degrees= args.rotation_degrees,
     )
 
 
