@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader
 from .dataset import DATASET_ROOT, HieroglyphsDataset
 from .model import HieroglyphClassifier
 from .train import get_device
-
+from .model import HieroglyphCNN
 
 def evaluate_model(
     output_folder: Path,
@@ -44,6 +44,11 @@ def evaluate_model(
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    model = HieroglyphCNN(
+            num_classes=checkpoint["num_classes"],
+            input_channels=checkpoint["input_channels"],
+        ).to(device)
 
     targets = []
     predictions = []
