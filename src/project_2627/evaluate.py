@@ -16,7 +16,7 @@ from sklearn.metrics import (
 from torch.utils.data import DataLoader
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
-from .model import HieroglyphClassifier
+from .model import build_model
 from .train import get_device
 
 
@@ -37,9 +37,11 @@ def evaluate_model(
     if checkpoint["class_names"] != test_dataset.class_names:
         raise ValueError("Checkpoint classes do not match the test dataset classes")
 
-    model = HieroglyphClassifier(
+    model = build_model(
+        name=checkpoint.get("model_name","linear"),
         num_classes=checkpoint["num_classes"],
         input_channels=checkpoint["input_channels"],
+        dropout= checkpoint.get("dropout",0.5)
     ).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
