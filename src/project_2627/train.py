@@ -7,8 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
-from .model import HieroglyphClassifier, HieroglyphCNN
-
+from .model import HieroglyphClassifier
 
 
 def get_device(force: str = "auto") -> torch.device:
