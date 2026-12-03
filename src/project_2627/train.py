@@ -45,6 +45,8 @@ def train_model(
         augment=augment,
         rotation_degrees= rotation_degrees,
     )
+
+    
     val_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="val",
@@ -63,7 +65,14 @@ def train_model(
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
     model = HieroglyphClassifier(num_classes=len(train_dataset.class_names)).to(device)
-    criterion = nn.CrossEntropyLoss()
+    counts = torch.bincount(
+        torch.tensor([label for _, label in train_dataset.samples]),
+        minlength=len(train_dataset.class_names),
+    ).float()
+    weights = (counts.sum() / (len(counts) * counts)).to(device)
+    criterion = nn.CrossEntropyLoss(weight=weights)
+
+    
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_folder.mkdir(parents=True, exist_ok=True)
     best_model_path = output_folder / "best_model.pth"
