@@ -80,6 +80,8 @@ class HieroglyphsDataset(Dataset):
         seed: int = 42,
         min_images_per_class: int = 15,
         transform=None,
+        augment: bool=False,
+        rotation_degrees:float=10.0,
     ):
         if split not in SPLIT_RATIOS:
             raise ValueError(f"split must be one of {tuple(SPLIT_RATIOS)}, got {split!r}")
@@ -110,10 +112,24 @@ class HieroglyphsDataset(Dataset):
         self.class_names = sorted(class_files)
         self.class_to_idx = {name: index for index, name in enumerate(self.class_names)}
         self.class_counts = {name: len(class_files[name]) for name in self.class_names}
-        self.transform = transform or transforms.Compose(
-            [transforms.Resize((64, 64)),transforms.Lambda(lambda img: transforms.functional.invert(img)), transforms.ToTensor()]
-        )
+        invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
 
+        if transform is not None:
+            self.transform = transform
+        elif augment and split == "train":
+            self.transform = transforms.Compose([
+                transforms.Resize((64, 64)),
+                invert,
+                transforms.RandomRotation(degrees=rotation_degrees, fill=0),
+                transforms.ToTensor(),
+            ])
+        else:
+            self.transform = transforms.Compose([
+                transforms.Resize((64, 64)),
+                invert,
+                transforms.ToTensor(),
+            ])
+            
         samples_by_class = defaultdict(list)
         all_samples = []
         for class_name in self.class_names:
