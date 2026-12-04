@@ -113,7 +113,7 @@ class HieroglyphsDataset(Dataset):
         self.class_to_idx = {name: index for index, name in enumerate(self.class_names)}
         self.class_counts = {name: len(class_files[name]) for name in self.class_names}
     
-        invert = transforms.Lambda(lambda img:transforms.funcional.invert(img))
+        invert = transforms.Lambda(lambda img:transforms.functional.invert(img))
         if transform is not None:
             self.transform = transform
         elif augment and split == "train":
