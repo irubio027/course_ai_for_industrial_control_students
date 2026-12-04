@@ -11,3 +11,39 @@ class HieroglyphClassifier(nn.Module):
     def forward(self, images):
         flattened_images = images.flatten(start_dim=1)
         return self.classifier(flattened_images)
+
+
+def conv_block(c_in, c_out):
+    return nn.Sequential(
+        nn.Conv2d(c_in, c_out, 3, padding=1),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(),
+        nn.MaxPool2d(2),
+    )
+
+class HieroglyphCNN(nn.Module):
+    def __init__(self, num_classes, input_channels=1, dropout=0.5):
+        super().__init__()
+        self.features = nn.Sequential(
+            conv_block(input_channels, 16),  # 32x32
+            conv_block(16, 32),              # 16x16
+            conv_block(32, 64),              # 8x8
+        )
+        self.head = nn.Sequential(
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(64 * 8 * 8, 128),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, x):
+        return self.head(self.features(x))
+
+def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: float = 0.5):
+    if name == "linear":
+        return HieroglyphClassifier(num_classes, input_channels)
+    if name == "cnn":
+         return HieroglyphCNN(num_classes, input_channels, dropout)
+    raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")

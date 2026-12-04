@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
-from .model import HieroglyphClassifier
+from .model import build_model
 
 
 def get_device(force: str = "auto") -> torch.device:
@@ -30,6 +30,10 @@ def train_model(
     learning_rate: float = 0.001,
     seed: int = 42,
     min_images_per_class: int = 15,
+    augment: bool=False,
+    rotation_degrees: float= 10.0,
+    model_name:str="linear",
+    dropout: float=0.5,
 ):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -40,7 +44,11 @@ def train_model(
         split="train",
         seed=seed,
         min_images_per_class=min_images_per_class,
+        augment=augment,
+        rotation_degrees= rotation_degrees,
     )
+
+   
     val_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="val",
@@ -54,12 +62,19 @@ def train_model(
         batch_size=batch_size,
         shuffle=True,
         generator=generator,
-        
+       
     )
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
-    model = HieroglyphClassifier(num_classes=len(train_dataset.class_names)).to(device)
-    criterion = nn.CrossEntropyLoss()
+    model = build_model(name=model_name,num_classes=len(train_dataset.class_names),input_channels=1,dropout=dropout).to(device)
+    counts = torch.bincount(
+        torch.tensor([label for _, label in train_dataset.samples]),
+        minlength=len(train_dataset.class_names),
+    ).float()
+    weights = (counts.sum() / (len(counts) * counts)).to(device)
+    criterion = nn.CrossEntropyLoss(weight=weights)
+
+   
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_folder.mkdir(parents=True, exist_ok=True)
     best_model_path = output_folder / "best_model.pth"
@@ -100,6 +115,8 @@ def train_model(
                     "class_names": train_dataset.class_names,
                     "num_classes": len(train_dataset.class_names),
                     "input_channels": 1,
+                     "model_name": model_name,
+                     "dropout": dropout,
                 },
                 best_model_path,
             )
@@ -125,6 +142,10 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-images-per-class", type=int, default=15)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--augment", action=("store_true"))
+    parser.add_argument("--rotation-degrees", type=float, default=10.0)
+    parser.add_argument("--model", choices=("linear", "cnn"), default="linear")
+    parser.add_argument("--dropout", type=float, default=0.5)
     args = parser.parse_args()
 
     output_folder = Path(__file__).resolve().parents[2] / "outs" / "project_2627"
@@ -139,6 +160,10 @@ def main():
         args.learning_rate,
         args.seed,
         args.min_images_per_class,
+        augment= args.augment,
+        rotation_degrees= args.rotation_degrees,
+        model_name=args.model,
+        dropout=args.dropout,
     )
 
 
