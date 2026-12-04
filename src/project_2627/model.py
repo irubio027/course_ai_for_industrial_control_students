@@ -15,27 +15,34 @@ class HieroglyphClassifier(nn.Module):
 
 def conv_block(c_in, c_out):
     return nn.Sequential(
-        nn.Conv2d(c_in, c_out, 3, padding=1),
+        nn.Conv2d(c_in, c_out, 3, padding=1, bias=False),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(),
+        nn.Conv2d(c_out, c_out, 3, padding=1, bias=False),
         nn.BatchNorm2d(c_out),
         nn.ReLU(),
         nn.MaxPool2d(2),
     )
 
+
 class HieroglyphCNN(nn.Module):
+    """CNN con dos convoluciones por bloque; conserva algo de información espacial (4x4)."""
+
     def __init__(self, num_classes, input_channels=1, dropout=0.5):
         super().__init__()
         self.features = nn.Sequential(
-            conv_block(input_channels, 16),  # 32x32
-            conv_block(16, 32),              # 16x16
-            conv_block(32, 64),              # 8x8
+            conv_block2(input_channels, 32),  # 32x32
+            conv_block2(32, 64),              # 16x16
+            conv_block2(64, 128),             # 8x8
+            nn.AdaptiveAvgPool2d(4),          # 4x4
         )
         self.head = nn.Sequential(
             nn.Flatten(),
             nn.Dropout(dropout),
-            nn.Linear(64 * 8 * 8, 128),
+            nn.Linear(128 * 4 * 4, 256),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(128, num_classes),
+            nn.Linear(256, num_classes),
         )
 
     def forward(self, x):
