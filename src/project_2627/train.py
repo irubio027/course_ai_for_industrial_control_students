@@ -144,7 +144,7 @@ def main():
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--augment", action=("store_true"))
     parser.add_argument("--rotation-degrees", type=float, default=10.0)
-    parser.add_argument("--model", choices=("linear", "cnn"), default="linear")
+    parser.add_argument("--model", choices=("linear", "cnn", "cnn2"), default="linear")
     parser.add_argument("--dropout", type=float, default=0.5)
     args = parser.parse_args()
 

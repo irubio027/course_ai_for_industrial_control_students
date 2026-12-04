@@ -28,9 +28,9 @@ class HieroglyphCNN(nn.Module):
     def __init__(self, num_classes, input_channels=1, dropout=0.5):
         super().__init__()
         self.features = nn.Sequential(
-            conv_block2(input_channels, 16),  # 32x32
-            conv_block2(16, 32),              # 16x16
-            conv_block2(32, 64),             # 8x8
+            conv_block(input_channels, 16),  # 32x32
+            conv_block(16, 32),              # 16x16
+            conv_block(32, 64),             # 8x8
            
         )
         self.head = nn.Sequential(
@@ -51,5 +51,5 @@ def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: f
     if name == "cnn":
         return HieroglyphCNN(num_classes, input_channels, dropout)
     if name == "cnn2":
-        return HieroglyphCNN2(num_classes, input_channels, dropout)
+        return HieroglyphCNN(num_classes, input_channels, dropout)
     raise ValueError(f"Unknown model {name!r}; use 'linear', 'cnn' or 'cnn2'")
