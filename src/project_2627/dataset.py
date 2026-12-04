@@ -112,21 +112,23 @@ class HieroglyphsDataset(Dataset):
         self.class_names = sorted(class_files)
         self.class_to_idx = {name: index for index, name in enumerate(self.class_names)}
         self.class_counts = {name: len(class_files[name]) for name in self.class_names}
-        invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
+        # Invierte los colores con un 50% de probabilidad (p=0.5)
+        random_invert = transforms.RandomInvert(p=0.5)
 
         if transform is not None:
             self.transform = transform
         elif augment and split == "train":
             self.transform = transforms.Compose([
                 transforms.Resize((64, 64)),
-                invert,
-                transforms.RandomRotation(degrees=rotation_degrees, fill=0),
+                # Rotamos ANTES de invertir usando el color del fondo original (255 = blanco, 0 = negro)
+                transforms.RandomRotation(degrees=rotation_degrees, fill=255),
+                random_invert,
                 transforms.ToTensor(),
             ])
         else:
             self.transform = transforms.Compose([
                 transforms.Resize((64, 64)),
-                invert,
+                random_invert,
                 transforms.ToTensor(),
             ])
             
