@@ -13,7 +13,7 @@ class HieroglyphClassifier(nn.Module):
         return self.classifier(flattened_images)
 
 
-def conv_block(c_in, c_out):
+def conv_block2(c_in, c_out):
     return nn.Sequential(
         nn.Conv2d(c_in, c_out, 3, padding=1, bias=False),
         nn.BatchNorm2d(c_out),
@@ -25,7 +25,7 @@ def conv_block(c_in, c_out):
     )
 
 
-class HieroglyphCNN(nn.Module):
+class HieroglyphCNN2(nn.Module):
     """CNN con dos convoluciones por bloque; conserva algo de información espacial (4x4)."""
 
     def __init__(self, num_classes, input_channels=1, dropout=0.5):
@@ -52,5 +52,5 @@ def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: f
     if name == "linear":
         return HieroglyphClassifier(num_classes, input_channels)
     if name == "cnn":
-         return HieroglyphCNN(num_classes, input_channels, dropout)
+         return HieroglyphCNN2(num_classes, input_channels, dropout)
     raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")
