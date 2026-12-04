@@ -146,7 +146,6 @@ def main():
     parser.add_argument("--rotation-degrees", type=float, default=10.0)
     parser.add_argument("--model", choices=("linear", "cnn"), default="linear")
     parser.add_argument("--dropout", type=float, default=0.5)
-    parser.add_argument("--model", choices=("linear", "cnn", "cnn2"), default="linear")
     args = parser.parse_args()
 
     output_folder = Path(__file__).resolve().parents[2] / "outs" / "project_2627"
