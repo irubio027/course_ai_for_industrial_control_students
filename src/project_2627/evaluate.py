@@ -14,6 +14,7 @@ from sklearn.metrics import (
     f1_score,
 )
 from torch.utils.data import DataLoader
+from torchvision import transforms
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
 from .model import build_model
@@ -32,16 +33,35 @@ def evaluate_model(
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"Model checkpoint not found: {checkpoint_path}")
 
-    test_dataset = HieroglyphsDataset(root_dir, "test", seed, min_images_per_class)
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    model_name = checkpoint.get("model_name", "linear")
+    image_size = (224, 224) if model_name == "resnet18" else (64, 64)
+    invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
+    eval_transform = transforms.Compose(
+        [
+            transforms.Resize(image_size),
+            invert,
+            transforms.ToTensor(),
+        ]
+    )
+
+    test_dataset = HieroglyphsDataset(
+        root_dir=root_dir,
+        split="test",
+        seed=seed,
+        min_images_per_class=min_images_per_class,
+        transform=eval_transform,
+    )
     if checkpoint["class_names"] != test_dataset.class_names:
         raise ValueError("Checkpoint classes do not match the test dataset classes")
 
     model = build_model(
-        name=checkpoint.get("model_name","linear"),
+        name=model_name,
         num_classes=checkpoint["num_classes"],
         input_channels=checkpoint["input_channels"],
-        dropout= checkpoint.get("dropout",0.5)
+        dropout=checkpoint.get("dropout", 0.1),
+        pretrained=False,
+        fine_tune_layer4=checkpoint.get("fine_tune_layer4", True),
     ).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
