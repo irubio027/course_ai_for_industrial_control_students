@@ -5,10 +5,11 @@ import matplotlib.pyplot as plt
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
+from sklearn.metrics import f1_score
 
 from .dataset import DATASET_ROOT, HieroglyphsDataset
+from .model import HieroglyphClassifier
 from .model import build_model
-
 
 def get_device(force: str = "auto") -> torch.device:
     force = force.lower()
@@ -30,10 +31,10 @@ def train_model(
     learning_rate: float = 0.001,
     seed: int = 42,
     min_images_per_class: int = 15,
-    augment: bool=False,
-    rotation_degrees: float= 10.0,
-    model_name:str="linear",
-    dropout: float=0.5,
+    augment: bool = False,
+    rotation_degrees: float = 10.0,
+    model_name: str = "cnn",
+    dropout: float = 0.5,
 ):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -48,7 +49,7 @@ def train_model(
         rotation_degrees= rotation_degrees,
     )
 
-   
+    
     val_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="val",
@@ -62,11 +63,11 @@ def train_model(
         batch_size=batch_size,
         shuffle=True,
         generator=generator,
-       
+        
     )
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
-    model = build_model(name=model_name,num_classes=len(train_dataset.class_names),input_channels=1,dropout=dropout).to(device)
+    model = HieroglyphClassifier(num_classes=len(train_dataset.class_names)).to(device)
     counts = torch.bincount(
         torch.tensor([label for _, label in train_dataset.samples]),
         minlength=len(train_dataset.class_names),
@@ -74,13 +75,21 @@ def train_model(
     weights = (counts.sum() / (len(counts) * counts)).to(device)
     criterion = nn.CrossEntropyLoss(weight=weights)
 
-   
+    model = build_model(
+        name=model_name,
+        num_classes=len(train_dataset.class_names),
+        input_channels=1,
+        dropout=dropout,
+    ).to(device)
+    
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_folder.mkdir(parents=True, exist_ok=True)
     best_model_path = output_folder / "best_model.pth"
     train_losses = []
     val_losses = []
     best_val_loss = float("inf")
+    best_val_f1 = -1.0
+    class_labels = list(range(len(train_dataset.class_names)))
 
     for epoch in range(epochs):
         model.train()
@@ -97,26 +106,44 @@ def train_model(
 
         model.eval()
         val_loss = 0.0
+        val_preds = []
+        val_targets = []
         with torch.no_grad():
             for images, labels in val_loader:
                 images, labels = images.to(device), labels.to(device)
                 logits = model(images)
                 val_loss += criterion(logits, labels).item() * labels.size(0)
+                val_preds.extend(logits.argmax(dim=1).cpu().tolist())
+                val_targets.extend(labels.tolist())
         val_loss /= len(val_dataset)
+        val_f1 = f1_score(
+            val_targets,
+            val_preds,
+            labels=class_labels,
+            average="macro",
+            zero_division=0,
+        )
+
         train_losses.append(train_loss)
         val_losses.append(val_loss)
-        print(f"Epoch {epoch + 1}/{epochs}: train loss={train_loss:.4f}, val loss={val_loss:.4f}")
-
         if val_loss < best_val_loss:
             best_val_loss = val_loss
+
+        print(
+            f"Epoch {epoch + 1}/{epochs}: train loss={train_loss:.4f}, "
+            f"val loss={val_loss:.4f}, val macro-F1={val_f1:.4f}"
+        )
+
+        if val_f1 > best_val_f1:
+            best_val_f1 = val_f1
             torch.save(
                 {
                     "model_state_dict": model.state_dict(),
                     "class_names": train_dataset.class_names,
                     "num_classes": len(train_dataset.class_names),
                     "input_channels": 1,
-                     "model_name": model_name,
-                     "dropout": dropout,
+                    "model_name": model_name,
+                    "dropout": dropout,
                 },
                 best_model_path,
             )
@@ -144,7 +171,7 @@ def main():
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--augment", action=("store_true"))
     parser.add_argument("--rotation-degrees", type=float, default=10.0)
-    parser.add_argument("--model", choices=("linear", "cnn", "cnn2"), default="linear")
+    parser.add_argument("--model", choices=("linear", "cnn"), default="cnn")
     parser.add_argument("--dropout", type=float, default=0.5)
     args = parser.parse_args()
 
@@ -162,8 +189,6 @@ def main():
         args.min_images_per_class,
         augment= args.augment,
         rotation_degrees= args.rotation_degrees,
-        model_name=args.model,
-        dropout=args.dropout,
     )
 
 

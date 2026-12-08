@@ -12,7 +12,6 @@ class HieroglyphClassifier(nn.Module):
         flattened_images = images.flatten(start_dim=1)
         return self.classifier(flattened_images)
 
-
 def conv_block(c_in, c_out):
     return nn.Sequential(
         nn.Conv2d(c_in, c_out, 3, padding=1),
@@ -21,22 +20,18 @@ def conv_block(c_in, c_out):
         nn.MaxPool2d(2),
     )
 
-
 class HieroglyphCNN(nn.Module):
-    """CNN con dos convoluciones por bloque; conserva algo de información espacial (4x4)."""
-
     def __init__(self, num_classes, input_channels=1, dropout=0.5):
         super().__init__()
         self.features = nn.Sequential(
             conv_block(input_channels, 16),  # 32x32
             conv_block(16, 32),              # 16x16
-            conv_block(32, 64),             # 8x8
-           
+            conv_block(32, 64),              # 8x8
         )
         self.head = nn.Sequential(
             nn.Flatten(),
             nn.Dropout(dropout),
-            nn.Linear(64* 8 * 8, 128),
+            nn.Linear(64 * 8 * 8, 128),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(128, num_classes),
@@ -50,6 +45,4 @@ def build_model(name: str, num_classes: int, input_channels: int = 1, dropout: f
         return HieroglyphClassifier(num_classes, input_channels)
     if name == "cnn":
         return HieroglyphCNN(num_classes, input_channels, dropout)
-    if name == "cnn2":
-        return HieroglyphCNN(num_classes, input_channels, dropout)
-    raise ValueError(f"Unknown model {name!r}; use 'linear', 'cnn' or 'cnn2'")
+    raise ValueError(f"Unknown model {name!r}; use 'linear' or 'cnn'")

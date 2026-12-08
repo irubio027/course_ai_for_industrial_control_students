@@ -116,18 +116,15 @@ class HieroglyphsDataset(Dataset):
         invert = transforms.Lambda(lambda img:transforms.functional.invert(img))
         if transform is not None:
             self.transform = transform
-        elif augment and split == "train":
-            self.transform = transforms.Compose([
-                transforms.Resize((64, 64)),
-                transforms.RandomRotation(degrees=rotation_degrees, fill=0),
-                transforms.ToTensor(),
-            ])
         else:
-            self.transform = transforms.Compose([
+            steps = [
                 transforms.Resize((64, 64)),
                 invert,
-                transforms.ToTensor(),
-            ])
+            ]
+            if augment and split == "train":
+                steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
+            steps.append(transforms.ToTensor())
+            self.transform = transforms.Compose(steps)
             
         samples_by_class = defaultdict(list)
         all_samples = []
