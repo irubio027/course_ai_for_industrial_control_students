@@ -26,7 +26,7 @@ def train_model(
     output_folder: Path,
     device: torch.device,
     root_dir: Path = DATASET_ROOT,
-    epochs: int = 10,
+    epochs: int = 20,
     batch_size: int = 64,
     learning_rate: float = 0.001,
     seed: int = 42,
@@ -190,7 +190,7 @@ def train_model(
 def main():
     parser = argparse.ArgumentParser(description="Train the hieroglyph classifier")
     parser.add_argument("--root-dir", type=Path, default=DATASET_ROOT)
-    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--seed", type=int, default=42)
