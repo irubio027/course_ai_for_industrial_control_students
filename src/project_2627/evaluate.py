@@ -14,11 +14,20 @@ from sklearn.metrics import (
     f1_score,
 )
 from torch.utils.data import DataLoader
-from torchvision import transforms
 
-from .dataset import DATASET_ROOT, HieroglyphsDataset
-from .model import build_model
-from .train import get_device
+try:
+    from .dataset import DATASET_ROOT, HieroglyphsDataset, build_transform
+    from .model import build_model
+    from .train import get_device
+except ImportError:
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from src.project_2627.dataset import DATASET_ROOT, HieroglyphsDataset, build_transform
+    from src.project_2627.model import build_model
+    from src.project_2627.train import get_device
 
 
 def evaluate_model(
@@ -36,14 +45,7 @@ def evaluate_model(
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
     model_name = checkpoint.get("model_name", "linear")
     image_size = (224, 224) if model_name == "resnet18" else (64, 64)
-    invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
-    eval_transform = transforms.Compose(
-        [
-            transforms.Resize(image_size),
-            invert,
-            transforms.ToTensor(),
-        ]
-    )
+    eval_transform = build_transform(image_size=image_size, augment=False)
 
     test_dataset = HieroglyphsDataset(
         root_dir=root_dir,
@@ -52,6 +54,7 @@ def evaluate_model(
         min_images_per_class=min_images_per_class,
         transform=eval_transform,
     )
+    
     if checkpoint["class_names"] != test_dataset.class_names:
         raise ValueError("Checkpoint classes do not match the test dataset classes")
 

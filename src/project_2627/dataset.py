@@ -69,6 +69,20 @@ def _split_counts(sample_count: int) -> dict[str, int]:
         counts[name] += 1
     return counts
 
+def build_transform(
+    image_size: tuple[int, int] = (64, 64),
+    augment: bool = False,
+    rotation_degrees: float = 10.0,
+):
+    invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
+    steps = [
+        transforms.Resize(image_size),
+        invert,
+    ]
+    if augment:
+        steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
+    steps.append(transforms.ToTensor())
+    return transforms.Compose(steps)
 
 class HieroglyphsDataset(Dataset):
     """Image dataset with a reproducible, stratified train/validation/test split."""
@@ -76,7 +90,7 @@ class HieroglyphsDataset(Dataset):
     def __init__(
         self,
         root_dir: str | Path = DATASET_ROOT,
-        split: str = "train",
+        split: str = "train", 
         seed: int = 42,
         min_images_per_class: int = 15,
         transform=None,
@@ -117,14 +131,11 @@ class HieroglyphsDataset(Dataset):
         if transform is not None:
             self.transform = transform
         else:
-            steps = [
-                transforms.Resize((64, 64)),
-                invert,
-            ]
-            if augment and split == "train":
-                steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
-            steps.append(transforms.ToTensor())
-            self.transform = transforms.Compose(steps)
+            self.transform = build_transform(
+                image_size=(64, 64),
+                augment=(augment and split == "train"),
+                rotation_degrees=rotation_degrees,
+            )
             
         samples_by_class = defaultdict(list)
         all_samples = []

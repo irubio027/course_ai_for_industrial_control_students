@@ -1,6 +1,5 @@
 import argparse
 from pathlib import Path
-from torchvision import transforms
 
 import matplotlib.pyplot as plt
 import torch
@@ -8,7 +7,7 @@ from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from .dataset import DATASET_ROOT, HieroglyphsDataset
+from .dataset import DATASET_ROOT, HieroglyphsDataset, build_transform
 from .model import build_model
 
 
@@ -44,28 +43,17 @@ def train_model(
         torch.cuda.manual_seed_all(seed)
 
     image_size = (224, 224) if model_name == "resnet18" else (64, 64)
-    invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
-
-    train_steps = [
-        transforms.Resize(image_size),
-        invert,
-    ]
-    if augment:
-        train_steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
-    train_steps.append(transforms.ToTensor())
-
-    eval_steps = [
-        transforms.Resize(image_size),
-        invert,
-        transforms.ToTensor(),
-    ]
 
     train_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="train",
         seed=seed,
         min_images_per_class=min_images_per_class,
-        transform=transforms.Compose(train_steps),
+        transform=build_transform(
+            image_size=image_size,
+            augment=augment,
+            rotation_degrees=rotation_degrees,
+        ),
     )
 
     val_dataset = HieroglyphsDataset(
@@ -73,7 +61,7 @@ def train_model(
         split="val",
         seed=seed,
         min_images_per_class=min_images_per_class,
-        transform=transforms.Compose(eval_steps),
+        transform=build_transform(image_size=image_size, augment=False),
     )
 
     generator = torch.Generator().manual_seed(seed)
@@ -103,7 +91,8 @@ def train_model(
 
     if model_name == "resnet18":
         backbone_params = [
-            p for name, p in model.backbone.named_parameters()
+            p
+            for name, p in model.backbone.named_parameters()
             if p.requires_grad and not name.startswith("fc.")
         ]
         head_params = [p for p in model.backbone.fc.parameters() if p.requires_grad]
@@ -114,9 +103,9 @@ def train_model(
             param_groups.append({"params": head_params, "lr": learning_rate})
         optimizer = torch.optim.Adam(param_groups)
     else:
-        optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+        trainable_params = [p for p in model.parameters() if p.requires_grad]
+        optimizer = torch.optim.Adam(trainable_params, lr=learning_rate)
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_folder.mkdir(parents=True, exist_ok=True)
     best_model_path = output_folder / "best_model.pth"
     train_losses = []
@@ -178,7 +167,7 @@ def train_model(
                     "input_channels": 1,
                     "model_name": model_name,
                     "dropout": dropout,
-                    "fine_tune_layer4": fine_tune_layer4
+                    "fine_tune_layer4": fine_tune_layer4,
                 },
                 best_model_path,
             )
@@ -209,7 +198,7 @@ def main():
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--augment", action="store_true")
     parser.add_argument("--rotation-degrees", type=float, default=10.0)
-    parser.add_argument("--model", choices=("linear", "cnn"), default="cnn")
+    parser.add_argument("--model", choices=("linear", "cnn", "resnet18"), default="cnn")
     parser.add_argument("--dropout", type=float, default=0.5)
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--freeze-backbone", action="store_true")
@@ -231,6 +220,8 @@ def main():
         rotation_degrees=args.rotation_degrees,
         model_name=args.model,
         dropout=args.dropout,
+        pretrained=not args.no_pretrained,
+        fine_tune_layer4=not args.freeze_backbone,
     )
 
 

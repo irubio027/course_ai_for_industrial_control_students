@@ -2,11 +2,17 @@ import torch.nn as nn
 from torchvision.models import ResNet18_Weights, resnet18
 
 class HieroglyphClassifier(nn.Module):
-    """Minimal linear baseline operating on flattened 64-by-64 grayscale images."""
+    """Minimal linear baseline operating on flattened grayscale images."""
 
-    def __init__(self, num_classes: int, input_channels: int = 1):
+    def __init__(
+        self,
+        num_classes: int,
+        input_channels: int = 1,
+        image_size: tuple[int, int] = (64, 64),
+    ):
         super().__init__()
-        self.classifier = nn.Linear(input_channels * 64 * 64, num_classes)
+        h, w = image_size
+        self.classifier = nn.Linear(input_channels * h * w, num_classes)
 
     def forward(self, images):
         flattened_images = images.flatten(start_dim=1)
