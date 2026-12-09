@@ -75,24 +75,15 @@ def build_transform(
     augment: bool = False,
     rotation_degrees: float = 10.0,
 ):
+    invert = transforms.Lambda(lambda img: transforms.functional.invert(img))
     steps = [
         transforms.Resize(image_size),
-        transforms.RandomInvert(p=1.0),
+        invert,
     ]
     if augment:
-        steps.extend([
-            transforms.RandomAffine(
-                degrees=rotation_degrees,
-                translate=(0.08, 0.08),
-                scale=(0.9, 1.1),
-                fill=0,
-            ),
-            transforms.ColorJitter(brightness=0.2, contrast=0.2),
-        ])
-    steps.extend([
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.449], std=[0.226]),
-    ])
+        steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
+    steps.append(transforms.ToTensor())
+    steps.append(transforms.Normalize(mean=[0.449], std=[0.226]))
     return transforms.Compose(steps)
 
 class HieroglyphsDataset(Dataset):
@@ -158,27 +149,7 @@ class HieroglyphsDataset(Dataset):
             split_indices["val"].extend(class_indices[train_end:val_end])
             split_indices["test"].extend(class_indices[val_end:])
 
-        base_samples = [all_samples[index] for index in split_indices[split]]
-
-        # Aumentar solo las clases minoritarias en entrenamiento
-        target_min_samples = 40
-        if split == "train":
-            samples_per_label = defaultdict(list)
-            for sample in base_samples:
-                samples_per_label[sample[1]].append(sample)
-
-            self.samples = []
-            for label, label_samples in samples_per_label.items():
-                if len(label_samples) < target_min_samples:
-                    # Repetimos las muestras de la clase minoritaria hasta llegar a 40
-                    repeats = (target_min_samples // len(label_samples)) + 1
-                    expanded = (label_samples * repeats)[:target_min_samples]
-                    self.samples.extend(expanded)
-                else:
-                    self.samples.extend(label_samples)
-        else:
-            self.samples = base_samples
-
+        self.samples = [all_samples[index] for index in split_indices[split]]
         self.split = split
 
     def __len__(self):
