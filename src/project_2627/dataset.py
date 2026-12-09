@@ -70,7 +70,7 @@ def _split_counts(sample_count: int) -> dict[str, int]:
         counts[name] += 1
     return counts
 
-def build_transform(h
+def build_transform(
     image_size: tuple[int, int] = IMAGE_SIZE,
     augment: bool = False,
     rotation_degrees: float = 10.0,
