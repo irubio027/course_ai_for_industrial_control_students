@@ -17,7 +17,7 @@ from torch.utils.data import DataLoader
 
 try:
     from .dataset import DATASET_ROOT, HieroglyphsDataset, build_transform
-    from .model import build_model
+    from .model import HieroglyphResNet18
     from .train import get_device
 except ImportError:
     import sys
@@ -26,7 +26,7 @@ except ImportError:
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from src.project_2627.dataset import DATASET_ROOT, HieroglyphsDataset, build_transform
-    from src.project_2627.model import build_model
+    from src.project_2627.model import HieroglyphResNet18
     from src.project_2627.train import get_device
 
 
@@ -43,29 +43,26 @@ def evaluate_model(
         raise FileNotFoundError(f"Model checkpoint not found: {checkpoint_path}")
 
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
-    model_name = checkpoint.get("model_name", "linear")
-    image_size = (224, 224) if model_name == "resnet18" else (64, 64)
-    eval_transform = build_transform(image_size=image_size, augment=False)
+    seed = checkpoint.get("seed", seed)
+    min_images_per_class = checkpoint.get("min_images_per_class", min_images_per_class)
 
     test_dataset = HieroglyphsDataset(
         root_dir=root_dir,
         split="test",
         seed=seed,
         min_images_per_class=min_images_per_class,
-        transform=eval_transform,
+        transform=build_transform(),
     )
     
     if checkpoint["class_names"] != test_dataset.class_names:
         raise ValueError("Checkpoint classes do not match the test dataset classes")
 
-    model = build_model(
-        name=model_name,
+    model = HieroglyphResNet18(
         num_classes=checkpoint["num_classes"],
-        input_channels=checkpoint["input_channels"],
-        dropout=checkpoint.get("dropout", 0.1),
+        dropout=checkpoint.get("dropout", 0.5),
         pretrained=False,
-        fine_tune_layer4=checkpoint.get("fine_tune_layer4", True),
     ).to(device)
+        
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)

@@ -18,7 +18,7 @@ the three datasets use the same class-to-index mapping and partition::
     val_loader = DataLoader(val_dataset, batch_size=64, shuffle=False)
     test_loader = DataLoader(test_dataset, batch_size=64, shuffle=False)
 
-Each item is a grayscale image tensor of shape ``(1, 64, 64)`` and an integer
+Each item is a grayscale image tensor of shape ``(1, 224, 224)`` and an integer
 class label. Get the corresponding class name from ``dataset.class_names``::
 
     image, label = train_dataset[0]
@@ -45,6 +45,7 @@ DATASET_ROOT = Path(__file__).resolve().parents[2] / "data" / "project_2627" / "
 KAGGLE_DATASET = "ayatollahelkolally/hieroglyphs-dataset"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp"}
 SPLIT_RATIOS = {"train": 0.70, "val": 0.15, "test": 0.15}
+IMAGE_SIZE = (224, 224)
 
 
 def download_dataset(root_dir: str | Path = DATASET_ROOT) -> Path:
@@ -70,7 +71,7 @@ def _split_counts(sample_count: int) -> dict[str, int]:
     return counts
 
 def build_transform(
-    image_size: tuple[int, int] = (64, 64),
+    image_size: tuple[int, int] = IMAGE_SIZE,
     augment: bool = False,
     rotation_degrees: float = 10.0,
 ):
@@ -82,6 +83,7 @@ def build_transform(
     if augment:
         steps.append(transforms.RandomRotation(degrees=rotation_degrees, fill=0))
     steps.append(transforms.ToTensor())
+    steps.append(transforms.Normalize(mean=[0.449], std=[0.226]))
     return transforms.Compose(steps)
 
 class HieroglyphsDataset(Dataset):
@@ -94,8 +96,6 @@ class HieroglyphsDataset(Dataset):
         seed: int = 42,
         min_images_per_class: int = 15,
         transform=None,
-        augment: bool=False,
-        rotation_degrees:float=10.0,
     ):
         if split not in SPLIT_RATIOS:
             raise ValueError(f"split must be one of {tuple(SPLIT_RATIOS)}, got {split!r}")
@@ -127,15 +127,7 @@ class HieroglyphsDataset(Dataset):
         self.class_to_idx = {name: index for index, name in enumerate(self.class_names)}
         self.class_counts = {name: len(class_files[name]) for name in self.class_names}
     
-        invert = transforms.Lambda(lambda img:transforms.functional.invert(img))
-        if transform is not None:
-            self.transform = transform
-        else:
-            self.transform = build_transform(
-                image_size=(64, 64),
-                augment=(augment and split == "train"),
-                rotation_degrees=rotation_degrees,
-            )
+        self.transform = transform if transform is not None else build_transform()
             
         samples_by_class = defaultdict(list)
         all_samples = []
@@ -166,6 +158,10 @@ class HieroglyphsDataset(Dataset):
     def __getitem__(self, index):
         image_path, label = self.samples[index]
         with Image.open(image_path) as image:
+            if image.mode in ("RGBA", "LA", "P") and "transparency" in image.info or image.mode in ("RGBA", "LA"):
+                rgba = image.convert("RGBA")
+                background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                image = Image.alpha_composite(background, rgba)
             image_tensor = self.transform(image.convert("L"))
         return image_tensor, label
 
